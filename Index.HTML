@@ -1,0 +1,291 @@
+
+
+<!DOCTYPE html>
+
+<html lang="en">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>Hashi Music</title>
+
+<style>
+
+body {
+
+  background: #101018;
+
+  color: white;
+
+  font-family: Arial;
+
+  text-align: center;
+
+  padding: 20px;
+
+}
+
+h1 { color: #a78bfa; }
+
+button {
+
+  background: #8b5cf6;
+
+  color: white;
+
+  border: 0;
+
+  padding: 12px;
+
+  border-radius: 12px;
+
+  margin: 6px;
+
+}
+
+.song {
+
+  display: block;
+
+  width: 100%;
+
+  margin: 8px 0;
+
+}
+
+#status { color: #c4b5fd; }
+
+</style>
+
+</head>
+
+<body>
+
+<h1>🎵 Hashi Music</h1>
+
+<p>Your Personal Music Player</p>
+
+<input type="file" id="songs" accept="audio/*" multiple>
+
+<p id="status">Your saved songs will appear here.</p>
+
+<audio id="player" controls style="width:100%"></audio>
+
+<h3>My Playlist</h3>
+
+<div id="playlist"></div>
+
+<button id="clear">Delete All Songs</button>
+
+<script>
+
+const songs = document.getElementById("songs");
+
+const player = document.getElementById("player");
+
+const playlist = document.getElementById("playlist");
+
+const status = document.getElementById("status");
+
+let currentURL = null;
+
+function openDB() {
+
+  return new Promise((resolve, reject) => {
+
+    const request = indexedDB.open("HashiMusicDB", 1);
+
+    request.onupgradeneeded = () => {
+
+      const db = request.result;
+
+      db.createObjectStore("songs", {
+
+        keyPath: "id",
+
+        autoIncrement: true
+
+      });
+
+    };
+
+    request.onsuccess = () => resolve(request.result);
+
+    request.onerror = () => reject(request.error);
+
+  });
+
+}
+
+async function saveSong(file) {
+
+  const db = await openDB();
+
+  return new Promise((resolve, reject) => {
+
+    const tx = db.transaction("songs", "readwrite");
+
+    tx.objectStore("songs").add({
+
+      name: file.name,
+
+      blob: file
+
+    });
+
+    tx.oncomplete = () => {
+
+      db.close();
+
+      resolve();
+
+    };
+
+    tx.onerror = () => {
+
+      db.close();
+
+      reject(tx.error);
+
+    };
+
+  });
+
+}
+
+async function getSongs() {
+
+  const db = await openDB();
+
+  return new Promise((resolve, reject) => {
+
+    const tx = db.transaction("songs", "readonly");
+
+    const request = tx.objectStore("songs").getAll();
+
+    request.onsuccess = () => {
+
+      db.close();
+
+      resolve(request.result);
+
+    };
+
+    request.onerror = () => {
+
+      db.close();
+
+      reject(request.error);
+
+    };
+
+  });
+
+}
+
+async function showSongs() {
+
+  playlist.innerHTML = "";
+
+  const saved = await getSongs();
+
+  saved.forEach(song => {
+
+    const button = document.createElement("button");
+
+    button.className = "song";
+
+    button.textContent = "▶ " + song.name;
+
+    button.onclick = () => {
+
+      if (currentURL) URL.revokeObjectURL(currentURL);
+
+      currentURL = URL.createObjectURL(song.blob);
+
+      player.src = currentURL;
+
+      player.play();
+
+    };
+
+    playlist.appendChild(button);
+
+  });
+
+  status.textContent = saved.length
+
+    ? saved.length + " song(s) saved on this device"
+
+    : "No songs saved yet.";
+
+}
+
+songs.addEventListener("change", async () => {
+
+  try {
+
+    status.textContent = "Saving songs...";
+
+    for (const file of songs.files) {
+
+      await saveSong(file);
+
+    }
+
+    songs.value = "";
+
+    await showSongs();
+
+    status.textContent += " ✓";
+
+  } catch (error) {
+
+    status.textContent = "Could not save. Storage may be full.";
+
+  }
+
+});
+
+document.getElementById("clear").onclick = async () => {
+
+  if (!confirm("Delete all saved songs?")) return;
+
+  const db = await openDB();
+
+  const tx = db.transaction("songs", "readwrite");
+
+  tx.objectStore("songs").clear();
+
+  tx.oncomplete = async () => {
+
+    db.close();
+
+    player.pause();
+
+    player.removeAttribute("src");
+
+    if (currentURL) URL.revokeObjectURL(currentURL);
+
+    currentURL = null;
+
+    await showSongs();
+
+  };
+
+};
+
+showSongs().catch(() => {
+
+  status.textContent = "Storage could not be opened.";
+
+});
+
+</script>
+
+</body>
+
+</html>
