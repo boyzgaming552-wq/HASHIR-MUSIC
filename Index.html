@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+
+<html lang="en">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>Hashi Music</title>
+
+<style>
+
+body {
+
+  background: #101018;
+
+  color: white;
+
+  font-family: Arial;
+
+  text-align: center;
+
+  padding: 25px;
+
+}
+
+h1 { color: #a78bfa; }
+
+button {
+
+  background: #8b5cf6;
+
+  color: white;
+
+  border: 0;
+
+  padding: 13px 20px;
+
+  border-radius: 12px;
+
+  margin: 6px;
+
+}
+
+</style>
+
+</head>
+
+<body>
+
+<h1>🎵 Hashi Music</h1>
+
+<p>Your Personal Offline Music Player</p>
+
+<input type="file" id="songs" accept="audio/*" multiple>
+
+<br><br>
+
+<audio id="player" controls></audio>
+
+<div id="playlist"></div>
+
+<script>
+
+const songs = document.getElementById("songs");
+
+const player = document.getElementById("player");
+
+const playlist = document.getElementById("playlist");
+
+songs.addEventListener("change", () => {
+
+  playlist.innerHTML = "";
+
+  [...songs.files].forEach(song => {
+
+    const button = document.createElement("button");
+
+    button.textContent = song.name;
+
+    button.onclick = () => {
+
+      player.src = URL.createObjectURL(song);
+
+      player.play();
+
+    };
+
+    playlist.appendChild(button);
+
+  });
+
+});
+
+</script>
+
+</body>
+
+</html>
